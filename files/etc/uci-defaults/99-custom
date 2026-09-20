@@ -3,8 +3,9 @@
 # 在 OpenWrt 官方默认配置基础上修改（不改端口结构，避免失联）
 #
 # 本机端口（OpenWrt 官方 02_network 定义）：
-#   LAN = eth1  (GNAC1 internal PHY, 1G)
-#   WAN = eth0  (GMAC0 2500base-x,  2.5G)
+#   LAN = eth1  (GMAC1 internal i2p5gbe PHY, 2.5G)
+#   WAN = eth0  (GMAC0 2500base-x, 外置 PHY phy7, 2.5G)
+# → 双 2.5G 网口，DTS 中无交换机/DSA
 
 . /lib/functions/system.sh 2>/dev/null || true
 
