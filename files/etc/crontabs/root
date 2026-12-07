@@ -1,0 +1,1 @@
+0 3 * * 0 /etc/update-ruleset.sh
