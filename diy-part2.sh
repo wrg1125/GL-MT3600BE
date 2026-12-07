@@ -73,3 +73,21 @@ du -sh package/luci-app-sing-box/htdocs
 
 msg "完成，本地包清单："
 ls -d package/dae-prebuilt package/luci-app-dae package/luci-app-sing-box
+
+################ 4. 有线 mesh：mesh11sd + wpad-mesh ################
+msg "vendor immortalwrt/packages 的 net/mesh11sd"
+rm -rf /tmp/iwmm package/mesh11sd
+git clone --depth 1 --filter=blob:none --sparse \
+  https://github.com/immortalwrt/packages.git /tmp/iwmm
+git -C /tmp/iwmm sparse-checkout set net/mesh11sd
+cp -a /tmp/iwmm/net/mesh11sd package/mesh11sd
+grep -nE 'PKG_VERSION:=|^include|DEPENDS' package/mesh11sd/Makefile | head -5
+
+# filogic 的 DEFAULT_PACKAGES 写死 wpad-basic-mbedtls，802.11s 建不了 mesh 接口，
+# 必须换成 wpad-mesh-mbedtls（不能只靠 .config 关，DEFAULT_PACKAGES 是强制的）
+msg "替换 filogic 默认 wpad 为 wpad-mesh-mbedtls"
+sed -i 's/wpad-basic-mbedtls/wpad-mesh-mbedtls/' target/linux/mediatek/filogic/target.mk
+grep -n 'wpad' target/linux/mediatek/filogic/target.mk
+
+msg "最终 package/ 目录："
+ls -d package/dae-prebuilt package/luci-app-dae package/luci-app-sing-box package/mesh11sd
