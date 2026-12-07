@@ -23,27 +23,40 @@ fi
 ################ 0.5 sing-box 配置 + 规则集（密码走 Secrets，不入库）################
 msg "渲染 sing-box 配置"
 [ -n "${AWS_HY2_PW:-}" ] || { echo "FATAL: secrets.AWS_HY2_PW 未设置"; exit 1; }
-[ -n "${ORACLE_HY2_PW:-}" ] || { echo "FATAL: secrets.ORACLE_HY2_PW 未设置"; exit 1; }
 mkdir -p files/etc/sing-box/ruleset
 sed -e "s|__AWS_PW__|${AWS_HY2_PW}|g" \
-    -e "s|__ORACLE_PW__|${ORACLE_HY2_PW}|g" \
     -e "s|__CLASH_SECRET__|${CLASH_SECRET:-h3switch}|g" \
     "$GITHUB_WORKSPACE/singbox-config.json.tpl" > files/etc/sing-box/config.json
 chmod 600 files/etc/sing-box/config.json
 grep -q '__AWS_PW__' files/etc/sing-box/config.json && { echo "FATAL: 模板未被替换"; exit 1; }
 
-msg "下载 rule-set（MetaCubeX meta-rules-dat @sing，jsdelivr）"
+msg "下载 geo rule-set（MetaCubeX meta-rules-dat @sing，jsdelivr）"
 for n in geosite-cn:geo/geosite/cn.srs geoip-cn:geo/geoip/cn.srs \
-         'geosite-geolocation-!cn:geo/geosite/geolocation-!cn.srs' \
-         geosite-ads:geo/geosite/category-ads-all.srs; do
+         'geosite-geolocation-!cn:geo/geosite/geolocation-!cn.srs'; do
   tag=${n%%:*}; path=${n#*:}
   curl -4 -fsSL --retry 3 --retry-delay 2 -o "files/etc/sing-box/ruleset/$tag.srs" \
     "https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@sing/$path"
   [ -s "files/etc/sing-box/ruleset/$tag.srs" ] || { echo "FATAL: $tag.srs 下载失败"; exit 1; }
 done
+
+msg "预置广告规则集：oisd big + 国区 ads-cn（构建机 compile 成 .srs）"
+SB_VER=1.13.21
+curl -4 -fsSL --retry 3 -o /tmp/sb.tgz \
+  "https://github.com/SagerNet/sing-box/releases/download/v${SB_VER}/sing-box-${SB_VER}-linux-amd64.tar.gz"
+tar -xzf /tmp/sb.tgz -C /tmp
+SB_BIN=$(find /tmp -type f -name sing-box -path "*linux-amd64*" | head -1)
+[ -x "$SB_BIN" ] || { echo "FATAL: sing-box amd64 解包失败"; exit 1; }
+curl -4 -fsSL --retry 3 --max-time 180 -o /tmp/oisd.raw https://big.oisd.nl/domainswild
+grep -v '^#' /tmp/oisd.raw | sed 's/^\*\.//' | grep -E '^[A-Za-z0-9._-]+$' | sort -u > /tmp/oisd.doms
+awk 'BEGIN{printf "{\"version\":3,\"rules\":[{\"domain_suffix\":["} {printf "%s\"%s\"", (NR>1?",":""), $0} END{printf "]}]}"}' /tmp/oisd.doms > /tmp/oisd-big.json
+"$SB_BIN" rule-set compile /tmp/oisd-big.json -o files/etc/sing-box/ruleset/oisd-big.srs
+"$SB_BIN" rule-set compile "$GITHUB_WORKSPACE/ads-cn.json" -o files/etc/sing-box/ruleset/ads-cn.srs
+[ -s files/etc/sing-box/ruleset/oisd-big.srs ] || { echo "FATAL: oisd-big.srs 生成失败"; exit 1; }
+[ -s files/etc/sing-box/ruleset/ads-cn.srs ] || { echo "FATAL: ads-cn.srs 生成失败"; exit 1; }
 ls -l files/etc/sing-box/ruleset/
 chmod 755 files/etc/rc.local 2>/dev/null || true
 chmod 755 files/etc/uci-defaults/99-custom 2>/dev/null || true
+chmod 755 files/etc/update-ruleset.sh 2>/dev/null || true
 
 ################ 1. luci-app-sing-box（lauyv）################
 msg "拉取 lauyv/luci-app-sing-box v${LSB_VER}"
