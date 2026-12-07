@@ -1,13 +1,19 @@
 #!/bin/sh
-# sing-box redirect (TCP 透明代理) 规则
-# - IPv6 直接放行（本机不做 v6 代理，v6 由主路由直连）
+# sing-box redirect (TCP 透明代理) + QUIC 拦截
+# - IPv6 直接放行（本机不做 v6 代理）
 # - 内网/保留地址放行
 # - 其余 TCP 重定向到 sing-box 的 12345（redirect inbound）
-# counter 便于用 `nft list table inet singbox` 观察真实命中
+# - 另：LAN 转发到外网的 UDP 443（QUIC）直接 reject，逼迫客户端回退 TCP 走代理
+#   （redirect 只能代理 TCP，QUIC 若放行会直连被墙，表现就是 YouTube 偶发卡顿）
 nft delete table inet singbox 2>/dev/null
 nft add table inet singbox 2>/dev/null
 nft add chain inet singbox prerouting '{ type nat hook prerouting priority dstnat ; policy accept ; }' 2>/dev/null
 nft add rule inet singbox prerouting meta nfproto ipv6 return 2>/dev/null
 nft add rule inet singbox prerouting ip daddr '{ 0.0.0.0/8, 10.0.0.0/8, 127.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4 }' return 2>/dev/null
 nft add rule inet singbox prerouting meta l4proto tcp counter redirect to :12345 2>/dev/null
+
+nft delete table inet singboxfwd 2>/dev/null
+nft add table inet singboxfwd 2>/dev/null
+nft add chain inet singboxfwd forward '{ type filter hook forward priority 0 ; policy accept ; }' 2>/dev/null
+nft add rule inet singboxfwd forward meta nfproto ipv4 ip daddr != '{ 10.0.0.0/8, 127.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4 }' udp dport 443 counter reject 2>/dev/null
 exit 0
