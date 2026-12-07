@@ -36,10 +36,24 @@ uci set network.route_default.interface='lan'
 uci set network.route_default.target='0.0.0.0/0'
 uci set network.route_default.gateway='10.0.0.1'
 
-# ---------------- 关本机 DHCP / RA（避免与主路由抢）----------------
+# ---------------- 关本机 DHCP / RA / NDP（避免与主路由抢）----------------
 uci -q set dhcp.lan.ignore='1'
 uci -q set dhcp.lan.dhcpv6='disabled'
 uci -q set dhcp.lan.ra='disabled'
+uci -q set dhcp.lan.ndp='disabled'
+uci -q delete dhcp.wan
+
+# dnsmasq 只监听 127.0.0.1（LAN 的 53 交给 sing-box）
+uci -q set dhcp.@dnsmasq[0].bind_interfaces='1'
+uci -q delete dhcp.@dnsmasq[0].interface
+uci add_list dhcp.@dnsmasq[0].interface='loopback'
+
+# 纯 AP：不需要 IPv6 服务、不需要 802.11s mesh 守护
+uci -q set mesh11sd.setup.enabled='0'
+rm -f /etc/rc.d/S35odhcpd /etc/rc.d/S81dawn /etc/rc.d/S90mesh11sd
+/etc/init.d/odhcpd stop 2>/dev/null
+/etc/init.d/dawn stop 2>/dev/null
+/etc/init.d/mesh11sd stop 2>/dev/null
 
 # ---------------- 系统 / 语言 ----------------
 uci -q set system.@system[0].hostname='GL-MT3600BE'
