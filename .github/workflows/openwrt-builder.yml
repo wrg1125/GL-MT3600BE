@@ -75,6 +75,10 @@ jobs:
       run: cd openwrt && ./scripts/feeds install -a
 
     - name: Load custom configuration
+      env:
+        AWS_HY2_PW: ${{ secrets.AWS_HY2_PW }}
+        ORACLE_HY2_PW: ${{ secrets.ORACLE_HY2_PW }}
+        CLASH_SECRET: ${{ secrets.CLASH_SECRET }}
       run: |
         [ -e files ] && mv files openwrt/files
         [ -e $CONFIG_FILE ] && mv $CONFIG_FILE openwrt/.config
