@@ -16,7 +16,6 @@ PKG_VERSION:=2.1.3
 PKG_RELEASE:=1
 PKG_LICENSE:=AGPL-3.0-only
 PKG_MAINTAINER:=Hermes <noreply@localhost>
-PKGARCH:=aarch64_cortex-a53
 
 include $(INCLUDE_DIR)/package.mk
 
