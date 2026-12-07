@@ -18,7 +18,7 @@ on:
 
 env:
   REPO_URL: https://github.com/openwrt/openwrt.git
-  REPO_BRANCH: v25.12.5
+  REPO_BRANCH: v25.12.6
   FEEDS_CONF: feeds.conf.default
   CONFIG_FILE: .config
   DIY_P1_SH: diy-part1.sh
@@ -87,6 +87,17 @@ jobs:
       run: |
         cd openwrt
         make defconfig
+        echo "=== defconfig 后关键包校验（缺一即终止，避免白跑编译）==="
+        rc=0
+        for k in CONFIG_PACKAGE_dae CONFIG_PACKAGE_luci-app-dae CONFIG_PACKAGE_sing-box CONFIG_PACKAGE_luci-app-sing-box CONFIG_PACKAGE_curl CONFIG_PACKAGE_kmod-sched-core CONFIG_PACKAGE_kmod-sched-bpf CONFIG_PACKAGE_kmod-xdp-sockets-diag CONFIG_PACKAGE_kmod-veth CONFIG_KERNEL_DEBUG_INFO_BTF CONFIG_BUSYBOX_CONFIG_FLOCK; do
+          if grep -qx "${k}=y" .config; then
+            echo "PASS ${k}=y"
+          else
+            echo "FAIL ${k} missing or not set"
+            rc=1
+          fi
+        done
+        if [ $rc -ne 0 ]; then echo "关键包缺失，终止构建"; exit 1; fi
         make download -j8
         find dl -size -1024c -exec ls -l {} \;
         find dl -size -1024c -exec rm -f {} \;
@@ -105,6 +116,20 @@ jobs:
     - name: Check space usage
       if: (!cancelled())
       run: df -hT
+
+    - name: Verify firmware contents
+      if: steps.compile.outputs.status == 'success'
+      run: |
+        set -e
+        cd openwrt/bin/targets/mediatek/filogic
+        M=$(ls *.manifest | head -1)
+        echo "manifest: $M"
+        rc=0
+        for p in dae luci-app-dae sing-box luci-app-sing-box curl kmod-sched-core kmod-sched-bpf kmod-xdp-sockets-diag kmod-veth; do
+          if grep -qE "^$p " "$M"; then echo "PASS $p"; else echo "FAIL $p"; rc=1; fi
+        done
+        ls -l *sysupgrade.bin
+        if [ $rc -ne 0 ]; then echo "固件内容校验失败"; exit 1; fi
 
     - name: Upload bin directory
       uses: actions/upload-artifact@main
