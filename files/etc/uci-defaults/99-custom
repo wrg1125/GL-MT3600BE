@@ -48,12 +48,13 @@ uci -q set dhcp.@dnsmasq[0].bind_interfaces='1'
 uci -q delete dhcp.@dnsmasq[0].interface
 uci add_list dhcp.@dnsmasq[0].interface='loopback'
 
-# 纯 AP：不需要 IPv6 服务、不需要 802.11s mesh 守护
+# 纯 AP：不需要 IPv6 服务、不需要 802.11s mesh 守护；dawn 要开（有线 mesh 漫游协调）
 uci -q set mesh11sd.setup.enabled='0'
-rm -f /etc/rc.d/S35odhcpd /etc/rc.d/S81dawn /etc/rc.d/S90mesh11sd
+rm -f /etc/rc.d/S35odhcpd /etc/rc.d/S90mesh11sd
 /etc/init.d/odhcpd stop 2>/dev/null
-/etc/init.d/dawn stop 2>/dev/null
 /etc/init.d/mesh11sd stop 2>/dev/null
+/etc/init.d/dawn enable 2>/dev/null
+/etc/init.d/dawn restart 2>/dev/null
 
 # ---------------- 系统 / 语言 ----------------
 uci -q set system.@system[0].hostname='GL-MT3600BE'
