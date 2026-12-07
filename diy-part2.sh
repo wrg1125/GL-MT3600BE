@@ -20,6 +20,31 @@ if [ -n "${GITHUB_WORKSPACE:-}" ] && [ -d "$GITHUB_WORKSPACE/package" ]; then
   cp -a "$GITHUB_WORKSPACE/package/." package/
 fi
 
+################ 0.5 sing-box 配置 + 规则集（密码走 Secrets，不入库）################
+msg "渲染 sing-box 配置"
+[ -n "${AWS_HY2_PW:-}" ] || { echo "FATAL: secrets.AWS_HY2_PW 未设置"; exit 1; }
+[ -n "${ORACLE_HY2_PW:-}" ] || { echo "FATAL: secrets.ORACLE_HY2_PW 未设置"; exit 1; }
+mkdir -p files/etc/sing-box/ruleset
+sed -e "s|__AWS_PW__|${AWS_HY2_PW}|g" \
+    -e "s|__ORACLE_PW__|${ORACLE_HY2_PW}|g" \
+    -e "s|__CLASH_SECRET__|${CLASH_SECRET:-h3switch}|g" \
+    "$GITHUB_WORKSPACE/singbox-config.json.tpl" > files/etc/sing-box/config.json
+chmod 600 files/etc/sing-box/config.json
+grep -q '__AWS_PW__' files/etc/sing-box/config.json && { echo "FATAL: 模板未被替换"; exit 1; }
+
+msg "下载 rule-set（MetaCubeX meta-rules-dat @sing，jsdelivr）"
+for n in geosite-cn:geo/geosite/cn.srs geoip-cn:geo/geoip/cn.srs \
+         'geosite-geolocation-!cn:geo/geosite/geolocation-!cn.srs' \
+         geosite-ads:geo/geosite/category-ads-all.srs; do
+  tag=${n%%:*}; path=${n#*:}
+  curl -4 -fsSL --retry 3 --retry-delay 2 -o "files/etc/sing-box/ruleset/$tag.srs" \
+    "https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@sing/$path"
+  [ -s "files/etc/sing-box/ruleset/$tag.srs" ] || { echo "FATAL: $tag.srs 下载失败"; exit 1; }
+done
+ls -l files/etc/sing-box/ruleset/
+chmod 755 files/etc/rc.local 2>/dev/null || true
+chmod 755 files/etc/uci-defaults/99-custom 2>/dev/null || true
+
 ################ 1. luci-app-sing-box（lauyv）################
 msg "拉取 lauyv/luci-app-sing-box v${LSB_VER}"
 rm -rf /tmp/lsb package/luci-app-sing-box
