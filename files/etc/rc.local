@@ -1,0 +1,13 @@
+#!/bin/sh
+# sing-box redirect (TCP 透明代理) 规则
+# - IPv6 直接放行（本机不做 v6 代理，v6 由主路由直连）
+# - 内网/保留地址放行
+# - 其余 TCP 重定向到 sing-box 的 12345（redirect inbound）
+# counter 便于用 `nft list table inet singbox` 观察真实命中
+nft delete table inet singbox 2>/dev/null
+nft add table inet singbox 2>/dev/null
+nft add chain inet singbox prerouting '{ type nat hook prerouting priority dstnat ; policy accept ; }' 2>/dev/null
+nft add rule inet singbox prerouting meta nfproto ipv6 return 2>/dev/null
+nft add rule inet singbox prerouting ip daddr '{ 0.0.0.0/8, 10.0.0.0/8, 127.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4 }' return 2>/dev/null
+nft add rule inet singbox prerouting meta l4proto tcp counter redirect to :12345 2>/dev/null
+exit 0
