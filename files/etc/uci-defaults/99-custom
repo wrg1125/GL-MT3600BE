@@ -17,10 +17,13 @@
 
 . /lib/functions/system.sh 2>/dev/null || true
 
-# ---------------- 两个网口都进 br-lan ----------------
+# ---------------- 两个网口都进 br-lan（插任意一口都能用）----------------
 uci -q delete network.wan
 uci -q delete network.wan6
-uci -q set network.@device[0].ports='eth1 eth0'
+# 用 br_lan 明确指定（@device[0] 在部分 25.12 镜像里索引不稳定，曾出现只留 eth1）
+uci -q set network.br_lan.ports='eth1 eth0'
+# 双口同桥必须开 STP：两根网线接到同一台交换机时会形成环路，不开会广播风暴
+uci -q set network.br_lan.stp='1'
 
 # ---------------- LAN: 10.0.0.4/24 ----------------
 uci -q set network.lan.ipaddr='10.0.0.4'
@@ -55,6 +58,9 @@ rm -f /etc/rc.d/S35odhcpd /etc/rc.d/S90mesh11sd
 /etc/init.d/mesh11sd stop 2>/dev/null
 /etc/init.d/dawn enable 2>/dev/null
 /etc/init.d/dawn restart 2>/dev/null
+# 规则集每周更新（crontab 已随镜像打包）
+/etc/init.d/cron enable 2>/dev/null
+/etc/init.d/cron restart 2>/dev/null
 
 # ---------------- 系统 / 语言 ----------------
 uci -q set system.@system[0].hostname='GL-MT3600BE'
