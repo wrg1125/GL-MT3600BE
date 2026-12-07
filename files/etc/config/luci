@@ -1,5 +1,5 @@
 config core 'main'
-	option lang 'zh_cn'
+	option lang 'zh_Hans'
 	option resourcebase '/luci-static/resources'
 	option mediaurlbase '/luci-static/bootstrap'
 
