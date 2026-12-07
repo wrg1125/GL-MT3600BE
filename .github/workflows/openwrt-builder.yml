@@ -89,7 +89,7 @@ jobs:
         make defconfig
         echo "=== defconfig 后关键包校验（缺一即终止，避免白跑编译）==="
         rc=0
-        for k in CONFIG_PACKAGE_dae CONFIG_PACKAGE_luci-app-dae CONFIG_PACKAGE_sing-box CONFIG_PACKAGE_luci-app-sing-box CONFIG_PACKAGE_curl CONFIG_PACKAGE_mesh11sd CONFIG_PACKAGE_kmod-mt7996e CONFIG_PACKAGE_wpad-mesh-mbedtls CONFIG_PACKAGE_luci-app-dawn CONFIG_PACKAGE_luci-i18n-base-zh-cn CONFIG_PACKAGE_kmod-sched-core CONFIG_PACKAGE_kmod-sched-bpf CONFIG_PACKAGE_kmod-xdp-sockets-diag CONFIG_PACKAGE_kmod-veth CONFIG_KERNEL_DEBUG_INFO_BTF; do
+        for k in CONFIG_PACKAGE_sing-box CONFIG_PACKAGE_luci-app-sing-box CONFIG_PACKAGE_curl CONFIG_PACKAGE_mesh11sd CONFIG_PACKAGE_dawn CONFIG_PACKAGE_luci-app-dawn CONFIG_PACKAGE_kmod-mt7996e CONFIG_PACKAGE_wpad-mesh-mbedtls CONFIG_PACKAGE_luci-i18n-base-zh-cn; do
           if grep -qx "${k}=y" .config; then
             echo "PASS ${k}=y"
           else
@@ -98,6 +98,7 @@ jobs:
           fi
         done
         if [ $rc -ne 0 ]; then echo "关键包缺失，终止构建"; exit 1; fi
+        if grep -qx 'CONFIG_PACKAGE_dae=y' .config; then echo "FAIL dae 不应被编译（v3 已去掉）"; exit 1; fi
         make download -j8
         find dl -size -1024c -exec ls -l {} \;
         find dl -size -1024c -exec rm -f {} \;
@@ -125,9 +126,10 @@ jobs:
         M=$(ls *.manifest | head -1)
         echo "manifest: $M"
         rc=0
-        for p in dae luci-app-dae sing-box luci-app-sing-box curl mesh11sd kmod-mt7996e wpad-mesh-mbedtls luci-app-dawn luci-i18n-base-zh-cn kmod-sched-core kmod-sched-bpf kmod-xdp-sockets-diag kmod-veth; do
+        for p in sing-box luci-app-sing-box curl mesh11sd dawn luci-app-dawn kmod-mt7996e wpad-mesh-mbedtls luci-i18n-base-zh-cn; do
           if grep -qE "^$p " "$M"; then echo "PASS $p"; else echo "FAIL $p"; rc=1; fi
         done
+        if grep -qE '^dae ' "$M"; then echo "FAIL dae 出现在固件里（v3 不该有）"; rc=1; fi
         ls -l *sysupgrade.bin
         if [ $rc -ne 0 ]; then echo "固件内容校验失败"; exit 1; fi
 
