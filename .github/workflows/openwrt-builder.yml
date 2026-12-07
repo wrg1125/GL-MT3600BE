@@ -171,7 +171,8 @@ jobs:
 
     - name: Upload firmware to release
       uses: softprops/action-gh-release@master
-      if: steps.tag.outputs.status == 'success' && !cancelled()
+      # env.FIRMWARE 为空时 files 会退化成 /*，把 runner 根目录（含 /swapfile）一起传 → EACCES
+      if: steps.tag.outputs.status == 'success' && !cancelled() && env.FIRMWARE != ''
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       with:
