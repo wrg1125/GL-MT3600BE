@@ -14,6 +14,14 @@ msg() { echo -e "\033[36m[diy-part2] $*\033[0m"; }
 
 msg "工作目录: $(pwd)"
 
+################ 0. 仓库根的 package/ 拷进构建树 ################
+# workflow 只把 files/ 与 .config 搬进 openwrt/，仓库自带的 package/ 不会自动进去
+if [ -n "${GITHUB_WORKSPACE:-}" ] && [ -d "$GITHUB_WORKSPACE/package" ]; then
+  msg "拷贝仓库根 package/ -> openwrt/package/"
+  cp -a "$GITHUB_WORKSPACE/package/." package/
+  ls -l package/dae-prebuilt/Makefile
+fi
+
 ################ 1. dae 预编译二进制 ################
 msg "下载 dae v${DAE_VER} arm64 预编译包"
 mkdir -p package/dae-prebuilt/files /tmp/dae-x
