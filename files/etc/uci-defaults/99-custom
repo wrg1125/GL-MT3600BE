@@ -1,24 +1,26 @@
 #!/bin/sh
-# GL-MT3600BE 个性化初始化 —— 2026-12-07 v2：mesh 子节点 / AP 版
+# GL-MT3600BE 个性化初始化 —— v3（2026-12-07）：开机即 AP
 #
-# 定位：第二台设备接入现有 10.0.0.0/24（主路由 10.0.0.1），本机只做 AP：
+# 定位：接入现有 10.0.0.0/24（主路由 10.0.0.1），本机只做 AP：
 #   - LAN 静态 10.0.0.4/24，网关与 DNS 指向主路由 10.0.0.1
-#   - 关闭本机 dnsmasq 的 DHCPv4 / DHCPv6 / RA，地址统一由主路由分配
-#   - WAN 改 DHCP client（不再 PPPoE 拨号），网线插 WAN 口也能管理
+#   - 两个 2.5G 口都进 br-lan（插任意一口都能用，不再有"插错 WAN 口失联"）
+#   - 关闭本机 DHCPv4 / DHCPv6 / RA，地址统一由主路由分配
+#   - WiFi AP：SSID=FX / 密码随 /etc/config/wireless 一起打包
 #
-# 若这台其实是主路由（要自己拨号），SSH 里执行回退：
+# 回退成主路由（自己拨号）：
 #   uci set network.lan.ipaddr='10.0.0.1'; uci -q delete network.lan.gateway
 #   uci -q delete network.lan.dns
 #   uci set dhcp.lan.ignore='0'; uci set dhcp.lan.dhcpv6='server'; uci set dhcp.lan.ra='server'
-#   uci set network.wan.proto='pppoe'; uci set network.wan.username='057600382203'
-#   uci set network.wan.password='382203'; uci commit; /etc/init.d/network restart
+#   uci commit; /etc/init.d/network restart
 #
-# 本机端口（OpenWrt 官方 02_network 定义）：
-#   LAN = eth1  (GMAC1 internal i2p5gbe PHY, 2.5G)
-#   WAN = eth0  (GMAC0 2500base-x, 外置 PHY phy7, 2.5G)
-# → 双 2.5G 网口，DTS 中无交换机/DSA
+# 端口（OpenWrt 官方 02_network）：LAN = eth1 / WAN = eth0，DTS 无交换机
 
 . /lib/functions/system.sh 2>/dev/null || true
+
+# ---------------- 两个网口都进 br-lan ----------------
+uci -q delete network.wan
+uci -q delete network.wan6
+uci -q set network.@device[0].ports='eth1 eth0'
 
 # ---------------- LAN: 10.0.0.4/24 ----------------
 uci -q set network.lan.ipaddr='10.0.0.4'
@@ -27,28 +29,35 @@ uci -q set network.lan.gateway='10.0.0.1'
 uci -q set network.lan.dns='10.0.0.1'
 uci -q set network.lan.ip6assign='60'
 
+# v2 实测：这版 netifd 不会因 lan.gateway 生成默认路由，用静态路由钉死
+uci -q delete network.route_default
+uci set network.route_default='route'
+uci set network.route_default.interface='lan'
+uci set network.route_default.target='0.0.0.0/0'
+uci set network.route_default.gateway='10.0.0.1'
+
 # ---------------- 关本机 DHCP / RA（避免与主路由抢）----------------
 uci -q set dhcp.lan.ignore='1'
 uci -q set dhcp.lan.dhcpv6='disabled'
 uci -q set dhcp.lan.ra='disabled'
 
-# ---------------- WAN: DHCP client（不拨号）----------------
-uci -q set network.wan.proto='dhcp'
-uci -q delete network.wan.username
-uci -q delete network.wan.password
-uci -q set network.wan.peerdns='1'
-uci -q set network.wan.ipv6='auto'
-
-# 清掉可能存在的多余 wan6 静态定义，交给 wan 的 ipv6=auto
-uci -q delete network.wan6 && uci -q set network.wan6='interface' && \
-    uci -q set network.wan6.device='@wan' && uci -q set network.wan6.proto='dhcpv6'
-
-# ---------------- 系统 ----------------
+# ---------------- 系统 / 语言 ----------------
 uci -q set system.@system[0].hostname='GL-MT3600BE'
-
-# ---------------- LuCI 语言（25.12 的语言代码是 zh_Hans，不是旧版 zh_cn）----------------
 uci -q set luci.main.lang='zh_Hans'
 
 uci -q commit
+
+# 双保险：若镜像里没带 /etc/config/wireless，按 phy 生成一份（band 匹配）
+if [ ! -f /etc/config/wireless ]; then
+	wifi config >/dev/null 2>&1 || true
+	if [ -f /etc/config/wireless ]; then
+		for s in $(uci show wireless 2>/dev/null | sed -n "s/^\(wireless\.[^.]*\)\.ssid=.*/\1/p"); do
+			uci -q set "$s.ssid"='FX'
+			uci -q set "$s.key"='081125wrG'
+			uci -q set "$s.encryption"='psk2+ccmp'
+		done
+		uci -q commit wireless
+	fi
+fi
 
 exit 0
