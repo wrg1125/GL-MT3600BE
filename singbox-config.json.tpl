@@ -15,7 +15,7 @@
         "type": "https",
         "server": "1.1.1.1",
         "detour": "proxy",
-        "domain_strategy": "prefer_ipv4"
+        "domain_strategy": "ipv4_only"
       }
     ],
     "rules": [
@@ -33,7 +33,7 @@
       }
     ],
     "final": "dns-cn",
-    "strategy": "prefer_ipv4"
+    "strategy": "ipv4_only"
   },
   "inbounds": [
     {
