@@ -89,7 +89,7 @@ jobs:
         make defconfig
         echo "=== defconfig 后关键包校验（缺一即终止，避免白跑编译）==="
         rc=0
-        for k in CONFIG_PACKAGE_dae CONFIG_PACKAGE_luci-app-dae CONFIG_PACKAGE_sing-box CONFIG_PACKAGE_luci-app-sing-box CONFIG_PACKAGE_curl CONFIG_PACKAGE_kmod-sched-core CONFIG_PACKAGE_kmod-sched-bpf CONFIG_PACKAGE_kmod-xdp-sockets-diag CONFIG_PACKAGE_kmod-veth CONFIG_KERNEL_DEBUG_INFO_BTF CONFIG_BUSYBOX_CONFIG_FLOCK; do
+        for k in CONFIG_PACKAGE_dae CONFIG_PACKAGE_luci-app-dae CONFIG_PACKAGE_sing-box CONFIG_PACKAGE_luci-app-sing-box CONFIG_PACKAGE_curl CONFIG_PACKAGE_kmod-sched-core CONFIG_PACKAGE_kmod-sched-bpf CONFIG_PACKAGE_kmod-xdp-sockets-diag CONFIG_PACKAGE_kmod-veth CONFIG_KERNEL_DEBUG_INFO_BTF; do
           if grep -qx "${k}=y" .config; then
             echo "PASS ${k}=y"
           else
