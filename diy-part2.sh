@@ -43,9 +43,10 @@ msg "预置广告规则集：oisd big + 国区 ads-cn（构建机 compile 成 .s
 SB_VER=1.13.21
 curl -4 -fsSL --retry 3 -o /tmp/sb.tgz \
   "https://github.com/SagerNet/sing-box/releases/download/v${SB_VER}/sing-box-${SB_VER}-linux-amd64.tar.gz"
-tar -xzf /tmp/sb.tgz -C /tmp
-SB_BIN=$(find /tmp -type f -name sing-box -path "*linux-amd64*" | head -1)
-[ -x "$SB_BIN" ] || { echo "FATAL: sing-box amd64 解包失败"; exit 1; }
+rm -rf /tmp/sbx && mkdir -p /tmp/sbx
+tar -xzf /tmp/sb.tgz -C /tmp/sbx
+SB_BIN="/tmp/sbx/sing-box-${SB_VER}-linux-amd64/sing-box"
+[ -x "$SB_BIN" ] || { echo "FATAL: sing-box amd64 解包失败"; ls -R /tmp/sbx | head; exit 1; }
 curl -4 -fsSL --retry 3 --max-time 180 -o /tmp/oisd.raw https://big.oisd.nl/domainswild
 grep -v '^#' /tmp/oisd.raw | sed 's/^\*\.//' | grep -E '^[A-Za-z0-9._-]+$' | sort -u > /tmp/oisd.doms
 awk 'BEGIN{printf "{\"version\":3,\"rules\":[{\"domain_suffix\":["} {printf "%s\"%s\"", (NR>1?",":""), $0} END{printf "]}]}"}' /tmp/oisd.doms > /tmp/oisd-big.json
