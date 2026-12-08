@@ -20,6 +20,8 @@ config interface 'lan'
 	option netmask '255.255.255.0'
 	option gateway '10.0.0.1'
 	option dns '10.0.0.1'
+	option multipath 'off'
+	option delegate '0'
 
 config route 'route_default'
 	option interface 'lan'
