@@ -44,6 +44,10 @@ uci -q set dhcp.lan.ra='disabled'
 uci -q set dhcp.lan.ndp='disabled'
 uci -q delete dhcp.wan
 
+# 防火墙硬件加速（用户要求）：flowtable 由 nft 生成，hw 走 PPU/PPE
+uci -q set firewall.@defaults[0].flow_offloading='1'
+uci -q set firewall.@defaults[0].flow_offloading_hw='1'
+
 # dnsmasq 完全不提供 DNS（port=0）；LAN 的 53 交给 sing-box 的 dns-in
 # 注意：只设 bind_interfaces+interface=loopback 不够——dnsmasq 仍会绑 10.0.0.4:53，
 # 导致 sing-box 启动时 bind: address already in use 崩溃循环。
