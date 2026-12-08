@@ -44,10 +44,12 @@ uci -q set dhcp.lan.ra='disabled'
 uci -q set dhcp.lan.ndp='disabled'
 uci -q delete dhcp.wan
 
-# dnsmasq 只监听 127.0.0.1（LAN 的 53 交给 sing-box）
+# dnsmasq 完全不提供 DNS（port=0）；LAN 的 53 交给 sing-box 的 dns-in
+# 注意：只设 bind_interfaces+interface=loopback 不够——dnsmasq 仍会绑 10.0.0.4:53，
+# 导致 sing-box 启动时 bind: address already in use 崩溃循环。
+uci -q set dhcp.@dnsmasq[0].port='0'
 uci -q set dhcp.@dnsmasq[0].bind_interfaces='1'
 uci -q delete dhcp.@dnsmasq[0].interface
-uci add_list dhcp.@dnsmasq[0].interface='loopback'
 
 # 纯 AP：不需要 IPv6 服务、不需要 802.11s mesh 守护；dawn 要开（有线 mesh 漫游协调）
 uci -q set mesh11sd.setup.enabled='0'
