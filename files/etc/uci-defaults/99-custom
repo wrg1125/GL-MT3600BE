@@ -17,13 +17,11 @@
 
 . /lib/functions/system.sh 2>/dev/null || true
 
-# ---------------- 两个网口都进 br-lan（插任意一口都能用）----------------
+# ---------------- 网口/桥：已由 files/etc/config/network 固化 ----------------
+# 重要：不要在这里 uci set network.br_lan.* —— br-lan 是匿名 device section，
+# 用 network.br_lan 会新建一个没有 name/type 的坏 section，netifd 解析失败 → LAN 起不来。
 uci -q delete network.wan
 uci -q delete network.wan6
-# 用 br_lan 明确指定（@device[0] 在部分 25.12 镜像里索引不稳定，曾出现只留 eth1）
-uci -q set network.br_lan.ports='eth1 eth0'
-# 双口同桥必须开 STP：两根网线接到同一台交换机时会形成环路，不开会广播风暴
-uci -q set network.br_lan.stp='1'
 
 # ---------------- LAN: 10.0.0.4/24 ----------------
 uci -q set network.lan.ipaddr='10.0.0.4'
